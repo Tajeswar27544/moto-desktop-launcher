@@ -34,19 +34,18 @@ built by GitHub Actions and the APK is uploaded as a workflow artifact.
 ## Install on the phone
 
 ```bash
-adb install -r app-debug.apk
-
-# let the taskbar draw over other apps
-adb shell appops set io.github.tajeswar27544.motodesktop SYSTEM_ALERT_WINDOW allow
-
-# optional: recent apps in the taskbar
-adb shell appops set io.github.tajeswar27544.motodesktop GET_USAGE_STATS allow
+./scripts/install.sh      # installs the APK (local build, or latest CI artifact via gh)
+./scripts/start-desktop.sh # start it on the newest scrcpy display
 ```
 
-CI artifacts are debug builds signed with a fresh debug key on every run, so
-Android refuses to update an installed copy: uninstall first
-(`adb uninstall io.github.tajeswar27544.motodesktop`) or build locally for
-stable updates.
+`install.sh` also grants the overlay and usage-access permissions. Pass an APK
+path to install a specific build: `./scripts/install.sh path/to/app-debug.apk`.
+
+Uninstall:
+
+```bash
+./scripts/uninstall.sh
+```
 
 Then start it on a display of the connected device:
 
