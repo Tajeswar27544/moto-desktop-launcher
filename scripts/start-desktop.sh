@@ -39,22 +39,7 @@ if [[ -z "$DISPLAY_ID" ]]; then
     echo "No desktop display running - starting scrcpy ${RESOLUTION}/${DENSITY}..."
     scrcpy --new-display="${RESOLUTION}/${DENSITY}" --video-bit-rate="${BITRATE}" --keep-active &
     SCRCPY_PID=$!
-
-    # Keep the phone awake (hence unlocked) while the session runs: a locked
-    # keyguard hides the taskbar overlay. The previous setting is restored on
-    # exit.
-    PREV_STAY_ON=$(adb shell settings get global stay_on_while_plugged_in </dev/null 2>/dev/null |
-        tr -d '\r' || true)
-    adb shell svc power stayon true </dev/null
-    restore() {
-        kill "$SCRCPY_PID" 2>/dev/null || true
-        if [[ "$PREV_STAY_ON" =~ ^[0-9]+$ ]]; then
-            adb shell settings put global stay_on_while_plugged_in "$PREV_STAY_ON" </dev/null || true
-        else
-            adb shell svc power stayon false </dev/null || true
-        fi
-    }
-    trap restore EXIT INT TERM
+    trap 'kill "$SCRCPY_PID" 2>/dev/null || true' EXIT INT TERM
 
     for _ in {1..30}; do
         for id in $(displays | awk '$2 == "scrcpy" { print $1 }'); do
