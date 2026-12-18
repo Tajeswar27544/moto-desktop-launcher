@@ -1,9 +1,8 @@
 # Moto Desktop Launcher
 
 An Android launcher for **desktop mode**: a taskbar, an app drawer and
-windowed apps on external/virtual displays - built to replace Motorola's
-secondary-display launcher that [moto-desktop](https://github.com/Tajeswar27544/moto-desktop)
-opens over scrcpy.
+windowed apps on external or virtual displays - useful for Android desktop
+mode, scrcpy virtual displays and DeX-like setups.
 
 > Status: early scaffold (v0.1). See [RESEARCH.md](RESEARCH.md) for the
 > technical investigation, verified behavior on Android 16 and the roadmap.
@@ -49,25 +48,22 @@ Android refuses to update an installed copy: uninstall first
 (`adb uninstall io.github.tajeswar27544.motodesktop`) or build locally for
 stable updates.
 
-Then, on the scrcpy desktop display:
+Then start it on a display of the connected device:
 
 ```bash
-# start the launcher on the virtual display (created by moto-desktop / scrcpy)
-adb shell am start --display <display_id> \
-    -n io.github.tajeswar27544.motodesktop/.HomeActivity
+./scripts/start-desktop.sh          # newest scrcpy virtual display
+./scripts/start-desktop.sh 3        # or a specific display id
 ```
 
-Put the display into desktop (freeform) windowing mode for resizable windows:
-
-```bash
-adb shell wm set-display-windowing-mode -d <display_id> 5
-```
+Apps opened from the taskbar or drawer start as resizable freeform windows
+that leave room for the taskbar (via `ActivityOptions.setLaunchBounds`).
 
 ## Layout
 
 ```
 app/src/main/java/io/github/tajeswar27544/motodesktop/HomeActivity.java
 app/src/main/AndroidManifest.xml
+scripts/start-desktop.sh
 .github/workflows/build.yml
 RESEARCH.md
 ```

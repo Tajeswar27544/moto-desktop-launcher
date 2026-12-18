@@ -155,8 +155,8 @@ HomeActivity
 ## Open questions / risks
 
 - Home resolution on secondary displays: the default home package wins, so our
-  launcher has to be started explicitly on the display (as `moto-desktop`
-  does) or be set as the user's default home.
+  launcher has to be started explicitly on the display or be set as the user's
+  default home.
 - Overlay windows on non-default displays may be restricted; prototype early.
 - Android 16 desktop-windowing internals are partly hidden; the plan avoids
   private APIs and relies on platform defaults.
