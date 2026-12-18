@@ -42,14 +42,13 @@ public class HomeActivity extends Activity {
 
     private View placeholder() {
         View view = new View(this);
-        view.setBackgroundColor(Color.rgb(24, 24, 28));
+        view.setBackgroundColor(Color.TRANSPARENT);
         return view;
     }
 
     private View fallbackUi() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(Color.rgb(24, 24, 28));
 
         layout.addView(new View(this), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));

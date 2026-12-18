@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.MotoDesktop" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>
