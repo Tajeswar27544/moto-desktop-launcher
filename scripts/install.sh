@@ -11,7 +11,7 @@ ARTIFACT="moto-desktop-launcher-debug"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 command -v adb >/dev/null || { echo "adb not found" >&2; exit 1; }
-adb get-state >/dev/null 2>&1 || { echo "No Android device connected (adb)" >&2; exit 1; }
+adb get-state </dev/null >/dev/null 2>&1 || { echo "No Android device connected (adb)" >&2; exit 1; }
 
 APK="${1:-}"
 if [[ -z "$APK" ]]; then
@@ -31,13 +31,13 @@ fi
 [[ -f "$APK" ]] || { echo "APK not found: $APK" >&2; exit 1; }
 
 # CI debug builds are signed with a fresh key each run, so an update may fail.
-if ! adb install -r "$APK"; then
+if ! adb install -r "$APK" </dev/null; then
     echo "Update failed (fresh CI signing key?), uninstalling first..."
-    adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
-    adb install "$APK"
+    adb uninstall "$PACKAGE" </dev/null >/dev/null 2>&1 || true
+    adb install "$APK" </dev/null
 fi
 
-adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow
-adb shell appops set "$PACKAGE" GET_USAGE_STATS allow
+adb shell appops set "$PACKAGE" SYSTEM_ALERT_WINDOW allow </dev/null
+adb shell appops set "$PACKAGE" GET_USAGE_STATS allow </dev/null
 
 echo "Installed $PACKAGE. Start it with: ./scripts/start-desktop.sh"

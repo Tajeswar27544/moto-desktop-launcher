@@ -8,11 +8,11 @@ set -euo pipefail
 PACKAGE="io.github.tajeswar27544.motodesktop"
 
 command -v adb >/dev/null || { echo "adb not found" >&2; exit 1; }
-adb get-state >/dev/null 2>&1 || { echo "No Android device connected (adb)" >&2; exit 1; }
+adb get-state </dev/null >/dev/null 2>&1 || { echo "No Android device connected (adb)" >&2; exit 1; }
 
 # "display_id name" for every display on the device.
 displays() {
-    adb shell dumpsys display 2>/dev/null |
+    adb shell dumpsys display </dev/null 2>/dev/null |
         sed -n 's/.*DisplayInfo{"\([^"]*\)", displayId \([0-9]*\).*/\2 \1/p' |
         sort -un
 }
@@ -30,4 +30,4 @@ if [[ -z "$DISPLAY_ID" ]]; then
 fi
 
 echo "Starting Moto Desktop on display $DISPLAY_ID"
-adb shell am start --display "$DISPLAY_ID" -n "$PACKAGE/.HomeActivity"
+adb shell am start --display "$DISPLAY_ID" -n "$PACKAGE/.HomeActivity" </dev/null
