@@ -46,7 +46,7 @@
         <activity
             android:name=".AppDrawerActivity"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop" />
 
         <service
