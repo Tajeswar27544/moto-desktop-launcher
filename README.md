@@ -50,8 +50,16 @@ Uninstall:
 Then start it on a display of the connected device:
 
 ```bash
-./scripts/start-desktop.sh          # newest scrcpy display, else secondary, else default
+./scripts/start-desktop.sh          # newest scrcpy display, else newest secondary display
 ./scripts/start-desktop.sh 3        # or a specific display id
+```
+
+It never opens on the phone's own display unless you pass `0` explicitly.
+
+If no desktop display is running yet, create one with scrcpy first:
+
+```bash
+scrcpy --new-display=1920x1080/240 --video-bit-rate=30M --keep-active
 ```
 
 Everything is self-contained: the scripts only need `adb` (and `gh` to download

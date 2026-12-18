@@ -25,8 +25,10 @@ if [[ -z "$DISPLAY_ID" ]]; then
     DISPLAY_ID=$(displays | awk '$1 != 0 { print $1 }' | tail -n 1)
 fi
 if [[ -z "$DISPLAY_ID" ]]; then
-    DISPLAY_ID=0
-    echo "No secondary display found; starting on the default display (0)." >&2
+    echo "No secondary display found - open a desktop display first (e.g. scrcpy)," >&2
+    echo "or pass a display id explicitly." >&2
+    displays >&2
+    exit 1
 fi
 
 echo "Starting Moto Desktop on display $DISPLAY_ID"
