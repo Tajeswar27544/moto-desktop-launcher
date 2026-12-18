@@ -60,6 +60,9 @@ fi
 
 echo "Starting Moto Desktop on display $DISPLAY_ID"
 adb shell am start --display "$DISPLAY_ID" -n "$PACKAGE/.HomeActivity" </dev/null
+# The system also starts its own home on a new display; re-assert ours.
+sleep 2
+adb shell am start --display "$DISPLAY_ID" -n "$PACKAGE/.HomeActivity" </dev/null
 
 if [[ -n "$SCRCPY_PID" ]]; then
     wait "$SCRCPY_PID"

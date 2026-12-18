@@ -34,12 +34,6 @@ public class HomeActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onDestroy() {
-        stopService(new Intent(this, TaskbarService.class));
-        super.onDestroy();
-    }
-
     private View placeholder() {
         View view = new View(this);
         view.setBackgroundColor(Color.TRANSPARENT);
