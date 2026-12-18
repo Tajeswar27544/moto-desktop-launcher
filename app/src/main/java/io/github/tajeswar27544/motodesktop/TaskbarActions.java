@@ -14,7 +14,7 @@ final class TaskbarActions {
         return new TaskbarBar.Listener() {
             @Override
             public void onApps() {
-                openDrawer(context, displayId);
+                toggleDrawer(context, displayId);
             }
 
             @Override
@@ -24,9 +24,15 @@ final class TaskbarActions {
         };
     }
 
-    static void openDrawer(Context context, int displayId) {
+    /** Opens the drawer, or closes it when it is the active screen. */
+    static void toggleDrawer(Context context, int displayId) {
+        AppDrawerActivity drawer = AppDrawerActivity.getInstance();
+        if (drawer != null && drawer.isResumedState()) {
+            drawer.finish();
+            return;
+        }
         Intent intent = new Intent(context, AppDrawerActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchDisplayId(displayId);
         context.startActivity(intent, options.toBundle());

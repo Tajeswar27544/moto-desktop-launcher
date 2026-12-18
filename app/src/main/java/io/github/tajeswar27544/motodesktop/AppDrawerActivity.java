@@ -13,9 +13,42 @@ import java.util.List;
 /** Full-screen app drawer, opened from the taskbar on the desktop display. */
 public class AppDrawerActivity extends Activity {
 
+    private static AppDrawerActivity instance;
+
+    private boolean resumed;
+
+    static AppDrawerActivity getInstance() {
+        return instance;
+    }
+
+    boolean isResumedState() {
+        return resumed;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (instance == this) {
+            instance = null;
+        }
+        super.onDestroy();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
         List<ResolveInfo> apps = Apps.load(this);
 
         GridView grid = new GridView(this);
