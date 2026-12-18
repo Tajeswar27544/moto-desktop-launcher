@@ -44,6 +44,11 @@ adb shell appops set io.github.tajeswar27544.motodesktop SYSTEM_ALERT_WINDOW all
 adb shell appops set io.github.tajeswar27544.motodesktop GET_USAGE_STATS allow
 ```
 
+CI artifacts are debug builds signed with a fresh debug key on every run, so
+Android refuses to update an installed copy: uninstall first
+(`adb uninstall io.github.tajeswar27544.motodesktop`) or build locally for
+stable updates.
+
 Then, on the scrcpy desktop display:
 
 ```bash
