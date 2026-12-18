@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Moto Desktop</string>
+    <string name="apps_button">Apps</string>
+    <string name="drawer_title">Apps</string>
+</resources>
