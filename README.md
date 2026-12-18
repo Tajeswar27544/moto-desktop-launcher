@@ -12,12 +12,14 @@ opens over scrcpy.
 
 - Registers as a home app for the primary display (`HOME`) and for secondary
   displays (`SECONDARY_HOME`).
-- Shows a desktop with a bottom **taskbar**: an "Apps" button, recently
-  launched apps and a clock.
-- Opens the **app drawer** with every launchable app; apps start on the
-  display the launcher runs on, in freeform windows when the display is in
-  desktop windowing mode.
-- No special permissions and no external dependencies.
+- Draws a **taskbar overlay** (`SYSTEM_ALERT_WINDOW`) on the desktop display, so
+  it stays visible above full-screen and freeform apps: Apps button,
+  pinned/recent apps and a clock.
+- **App drawer**: every launchable app; tap to launch on the display,
+  long-press to pin.
+- **Recent apps** from `UsageStatsManager` when usage access is granted,
+  otherwise from apps launched by this launcher.
+- No external dependencies.
 
 ## Build
 
@@ -34,6 +36,12 @@ built by GitHub Actions and the APK is uploaded as a workflow artifact.
 
 ```bash
 adb install -r app-debug.apk
+
+# let the taskbar draw over other apps
+adb shell appops set io.github.tajeswar27544.motodesktop SYSTEM_ALERT_WINDOW allow
+
+# optional: recent apps in the taskbar
+adb shell appops set io.github.tajeswar27544.motodesktop GET_USAGE_STATS allow
 ```
 
 Then, on the scrcpy desktop display:
