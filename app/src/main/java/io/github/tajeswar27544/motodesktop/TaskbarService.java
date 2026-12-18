@@ -150,7 +150,7 @@ public class TaskbarService extends Service {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Recents.note(this, pkg);
-        ActivityOptions options = ActivityOptions.makeBasic();
+        ActivityOptions options = Apps.windowOptions(this);
         options.setLaunchDisplayId(displayId);
         startActivity(intent, options.toBundle());
     }

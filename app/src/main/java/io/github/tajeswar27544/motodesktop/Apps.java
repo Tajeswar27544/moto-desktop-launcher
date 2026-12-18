@@ -1,10 +1,13 @@
 package io.github.tajeswar27544.motodesktop;
 
+import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -47,7 +50,22 @@ final class Apps {
             return;
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
+        context.startActivity(intent, windowOptions(context).toBundle());
+    }
+
+    /**
+     * Launch options that open an app as a freeform desktop window that leaves
+     * room for the taskbar. Falls back to a normal launch if freeform is
+     * unsupported (the platform then ignores the bounds).
+     */
+    static ActivityOptions windowOptions(Context context) {
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int margin = Math.round(48 * dm.density);
+        int bottom = Math.max(margin, dm.heightPixels - margin - Math.round(64 * dm.density));
+        Rect bounds = new Rect(margin, margin, dm.widthPixels - margin, bottom);
+        ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchBounds(bounds);
+        return options;
     }
 
     static String label(Context context, String pkg) {
