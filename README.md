@@ -4,8 +4,8 @@ An Android launcher for **desktop mode**: a taskbar, an app drawer and
 windowed apps on external or virtual displays - useful for Android desktop
 mode, scrcpy virtual displays and DeX-like setups.
 
-> Status: early scaffold (v0.1). See [RESEARCH.md](RESEARCH.md) for the
-> technical investigation, verified behavior on Android 16 and the roadmap.
+> Status: MVP (v0.4). See [RESEARCH.md](RESEARCH.md) for the technical
+> investigation, verified behavior on Android 16 and the roadmap.
 
 ## What it does
 
@@ -31,39 +31,45 @@ gradle assembleDebug
 The debug APK lands in `app/build/outputs/apk/debug/`. Every push is also
 built by GitHub Actions and the APK is uploaded as a workflow artifact.
 
-## Install on the phone
+## Install
+
+One command sets everything up on the phone and on this machine:
 
 ```bash
-./scripts/install.sh      # installs the APK (local build, or latest CI artifact via gh)
-./scripts/start-desktop.sh # start it on the newest scrcpy display
+./scripts/install.sh
 ```
 
-`install.sh` also grants the overlay and usage-access permissions. Pass an APK
-path to install a specific build: `./scripts/install.sh path/to/app-debug.apk`.
+It:
 
-Uninstall:
+- installs the APK on the connected Android device (local build, a given APK
+  path, or the latest CI artifact via `gh`) and grants the overlay and
+  usage-access permissions
+- writes `~/.local/bin/moto-desktop-session`
+- creates `~/.local/share/applications/moto-desktop-launcher.desktop` ("Moto
+  Desktop" in the app menu)
+- starts the session in a new shell (a terminal window)
+
+Re-running it updates all of the above. Use `--no-start` to skip the last step,
+and `./scripts/install.sh path/to/app-debug.apk` to install a specific build.
+
+The session script opens the desktop in a terminal: it starts a scrcpy display
+if none is running, launches Moto Desktop on it, and keeps scrcpy alive.
+
+## Uninstall
 
 ```bash
 ./scripts/uninstall.sh
 ```
 
-Then start it on a display of the connected device:
+## Start manually
 
 ```bash
-./scripts/start-desktop.sh          # newest scrcpy display, else newest secondary display
-./scripts/start-desktop.sh 3        # or a specific display id
+./scripts/start-desktop.sh       # existing display, or starts scrcpy if none
+./scripts/start-desktop.sh 3     # or a specific display id
 ```
 
-It never opens on the phone's own display unless you pass `0` explicitly.
-
-If no desktop display is running yet, create one with scrcpy first:
-
-```bash
-scrcpy --new-display=1920x1080/240 --video-bit-rate=30M --keep-active
-```
-
-Everything is self-contained: the scripts only need `adb` (and `gh` to download
-CI builds). No other project is required.
+Everything is self-contained: the scripts only need `adb`, `scrcpy` and
+(optionally) `gh` to download CI builds. No other project is required.
 
 Apps opened from the taskbar or drawer start as resizable freeform windows
 that leave room for the taskbar (via `ActivityOptions.setLaunchBounds`).
@@ -71,9 +77,11 @@ that leave room for the taskbar (via `ActivityOptions.setLaunchBounds`).
 ## Layout
 
 ```
-app/src/main/java/io/github/tajeswar27544/motodesktop/HomeActivity.java
+app/src/main/java/io/github/tajeswar27544/motodesktop/
 app/src/main/AndroidManifest.xml
+scripts/install.sh
 scripts/start-desktop.sh
+scripts/uninstall.sh
 .github/workflows/build.yml
 RESEARCH.md
 ```
