@@ -18,6 +18,11 @@ mode, scrcpy virtual displays and DeX-like setups.
   long-press to pin.
 - **Recent apps** from `UsageStatsManager` when usage access is granted,
   otherwise from apps launched by this launcher.
+- **Accessibility renderer** (optional): when the Moto Desktop accessibility
+  service is enabled, the taskbar is drawn as an accessibility overlay, which
+  stays visible even while the phone is locked - normal app overlays are hidden
+  by the keyguard. The service only draws the taskbar; it does not read screen
+  content.
 - No external dependencies.
 
 ## Build
@@ -53,8 +58,12 @@ It:
 Re-running it updates all of the above. Use `--no-start` to skip the last step,
 and `./scripts/install.sh path/to/app-debug.apk` to install a specific build.
 
-The session script opens the desktop in a terminal: it starts a scrcpy display
-if none is running, launches Moto Desktop on it, and keeps scrcpy alive.
+The session script starts the desktop: it starts a scrcpy display if none is
+running, launches Moto Desktop on it, and keeps scrcpy alive.
+
+Optional - to keep the taskbar visible while the phone is locked, enable
+**Moto Desktop** under Settings → Accessibility (it only draws the taskbar, it
+does not read screen content).
 
 ## Uninstall
 

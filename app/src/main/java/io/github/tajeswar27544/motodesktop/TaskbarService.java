@@ -1,6 +1,5 @@
 package io.github.tajeswar27544.motodesktop;
 
-import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -16,8 +15,9 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * Foreground service that draws the taskbar as an overlay window on a given
- * display, so it stays visible above full-screen and freeform apps.
+ * Foreground service that owns the desktop session and draws the taskbar on a
+ * given display. When the accessibility renderer is enabled it is used instead
+ * of a normal app overlay, because accessibility overlays survive the keyguard.
  */
 public class TaskbarService extends Service {
 
@@ -25,6 +25,8 @@ public class TaskbarService extends Service {
 
     private static final String CHANNEL_ID = "taskbar";
     private static final int NOTIFICATION_ID = 1;
+
+    private static TaskbarService instance;
 
     private DisplayManager displayManager;
     private WindowManager windowManager;
@@ -49,9 +51,17 @@ public class TaskbarService extends Service {
                 }
             };
 
+    /** Re-renders the taskbar, e.g. after the accessibility service changed. */
+    static void refreshTaskbar() {
+        if (instance != null) {
+            instance.showBar();
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         displayManager.registerDisplayListener(displayListener, null);
     }
@@ -72,6 +82,7 @@ public class TaskbarService extends Service {
 
     @Override
     public void onDestroy() {
+        instance = null;
         displayManager.unregisterDisplayListener(displayListener);
         removeBar();
         super.onDestroy();
@@ -83,28 +94,22 @@ public class TaskbarService extends Service {
     }
 
     private void showBar() {
-        if (bar != null) {
-            return;
-        }
+        removeBar();
         Display display = displayManager.getDisplay(displayId);
         if (display == null) {
             stopSelf();
             return;
         }
+
+        TaskbarAccessibilityService accessibility = TaskbarAccessibilityService.getInstance();
+        if (accessibility != null && accessibility.showBar(displayId)) {
+            return;
+        }
+
         Context displayContext = createDisplayContext(display);
         windowManager = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
-
-        bar = TaskbarBar.build(displayContext, new TaskbarBar.Listener() {
-            @Override
-            public void onApps() {
-                openDrawer();
-            }
-
-            @Override
-            public void onLaunch(String pkg) {
-                launch(pkg);
-            }
-        });
+        bar = TaskbarBar.build(displayContext,
+                TaskbarActions.listener(displayContext, displayId));
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -133,26 +138,6 @@ public class TaskbarService extends Service {
             }
             bar = null;
         }
-    }
-
-    private void openDrawer() {
-        Intent intent = new Intent(this, AppDrawerActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        ActivityOptions options = ActivityOptions.makeBasic();
-        options.setLaunchDisplayId(displayId);
-        startActivity(intent, options.toBundle());
-    }
-
-    private void launch(String pkg) {
-        Intent intent = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (intent == null) {
-            return;
-        }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Recents.note(this, pkg);
-        ActivityOptions options = Apps.windowOptions(this);
-        options.setLaunchDisplayId(displayId);
-        startActivity(intent, options.toBundle());
     }
 
     private Notification buildNotification() {

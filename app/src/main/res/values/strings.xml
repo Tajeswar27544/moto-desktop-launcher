@@ -3,4 +3,5 @@
     <string name="apps_button">Apps</string>
     <string name="drawer_title">Apps</string>
     <string name="overlay_hint">Grant \"Display over other apps\" to keep the taskbar above windows.</string>
+    <string name="accessibility_description">Keeps the desktop taskbar visible while the screen is locked. It draws the taskbar only; it does not read screen content.</string>
 </resources>
