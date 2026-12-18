@@ -47,7 +47,8 @@ It:
 - writes `~/.local/bin/moto-desktop-session`
 - creates `~/.local/share/applications/moto-desktop-launcher.desktop` ("Moto
   Desktop" in the app menu)
-- starts the session in a new shell (a terminal window)
+- starts the session in a new shell, detached (no terminal window; the log is
+  in `~/.local/state/moto-desktop/session.log`)
 
 Re-running it updates all of the above. Use `--no-start` to skip the last step,
 and `./scripts/install.sh path/to/app-debug.apk` to install a specific build.

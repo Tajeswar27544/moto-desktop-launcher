@@ -65,22 +65,15 @@ fi
 chmod 755 "$SESSION"
 
 # Linux application entry.
-if command -v xdg-terminal-exec >/dev/null; then
-    EXEC_LINE="xdg-terminal-exec $SESSION"
-    TERMINAL_LINE="Terminal=false"
-else
-    EXEC_LINE="$SESSION"
-    TERMINAL_LINE="Terminal=true"
-fi
 cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
 Name=Moto Desktop
 Comment=Android desktop mode over scrcpy
-Exec=$EXEC_LINE
+Exec=$SESSION
 Icon=computer
-$TERMINAL_LINE
+Terminal=false
 Categories=Utility;
 StartupNotify=false
 EOF
@@ -94,12 +87,11 @@ echo "  $PACKAGE (APK on the device)"
 echo "  $SESSION"
 echo "  $DESKTOP_FILE"
 
-# Start the whole session in a new shell.
+# Start the whole session in a new shell, detached (no terminal window).
 if [[ "$NO_START" -eq 0 ]]; then
+    LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/moto-desktop"
+    mkdir -p "$LOG_DIR"
     echo "Starting the desktop session..."
-    if command -v xdg-terminal-exec >/dev/null; then
-        setsid -f xdg-terminal-exec "$SESSION" >/dev/null 2>&1 || true
-    else
-        setsid -f "$SESSION" >/dev/null 2>&1 || true
-    fi
+    setsid -f "$SESSION" >"$LOG_DIR/session.log" 2>&1 || true
+    echo "  (log: $LOG_DIR/session.log)"
 fi
