@@ -50,9 +50,12 @@ Uninstall:
 Then start it on a display of the connected device:
 
 ```bash
-./scripts/start-desktop.sh          # newest scrcpy virtual display
+./scripts/start-desktop.sh          # newest scrcpy display, else secondary, else default
 ./scripts/start-desktop.sh 3        # or a specific display id
 ```
+
+Everything is self-contained: the scripts only need `adb` (and `gh` to download
+CI builds). No other project is required.
 
 Apps opened from the taskbar or drawer start as resizable freeform windows
 that leave room for the taskbar (via `ActivityOptions.setLaunchBounds`).
