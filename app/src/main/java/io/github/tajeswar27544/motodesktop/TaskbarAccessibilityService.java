@@ -23,11 +23,13 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
     private static final long HOTSPOT_DELAY_MS = 1000;
     private static final int HOTSPOT_DP = 48;
+    private static final long PEEK_CURSOR_LEAVE_HIDE_MS = 400;
 
     private static TaskbarAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
+    private final Runnable hidePeekRunnable = TaskbarService::endPeek;
     private boolean revealScheduled = false;
 
     private WindowManager windowManager;
@@ -77,6 +79,7 @@ public class TaskbarAccessibilityService extends AccessibilityService {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(revealRunnable);
+        handler.removeCallbacks(hidePeekRunnable);
         removeHotspot();
         removeBar();
         instance = null;
@@ -129,12 +132,34 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
         if (peekMode) {
             view.setOnClickListener(v -> TaskbarService.endPeek());
-            view.setOnTouchListener((v, event) -> {
-                if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
-                    TaskbarService.endPeek();
-                    return true;
+            view.setOnHoverListener((v, event) -> {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_HOVER_ENTER:
+                    case MotionEvent.ACTION_HOVER_MOVE:
+                        updatePeekHover(true);
+                        return true;
+                    case MotionEvent.ACTION_HOVER_EXIT:
+                        updatePeekHover(false);
+                        return true;
+                    default:
+                        return false;
                 }
-                return false;
+            });
+            view.setOnTouchListener((v, event) -> {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_OUTSIDE:
+                        TaskbarService.endPeek();
+                        return true;
+                    case MotionEvent.ACTION_DOWN:
+                        updatePeekHover(true);
+                        return false;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        updatePeekHover(false);
+                        return false;
+                    default:
+                        return false;
+                }
             });
         }
 
@@ -226,6 +251,17 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         } catch (Exception ignored) {
             hotspot = null;
             hotspotWindowManager = null;
+        }
+    }
+
+    private void updatePeekHover(boolean inside) {
+        if (TaskbarService.peekHoverChanged(inside)) {
+            return;
+        }
+        // Fallback if the foreground service is not running.
+        handler.removeCallbacks(hidePeekRunnable);
+        if (!inside) {
+            handler.postDelayed(hidePeekRunnable, PEEK_CURSOR_LEAVE_HIDE_MS);
         }
     }
 

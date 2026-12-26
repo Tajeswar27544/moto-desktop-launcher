@@ -36,13 +36,14 @@ public class TaskbarService extends Service {
     private static TaskbarService instance;
     private static boolean hiddenState = false;
 
-    private static final long PEEK_AUTO_HIDE_MS = 4000;
+    private static final long PEEK_CURSOR_LEAVE_HIDE_MS = 400;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
-    private final Runnable autoHidePeekRunnable = TaskbarService::endPeek;
+    private final Runnable hidePeekRunnable = TaskbarService::endPeek;
     private boolean revealScheduled = false;
     private boolean peeking = false;
+    private boolean peekCursorInside = false;
 
     private DisplayManager displayManager;
     private WindowManager windowManager;
@@ -80,7 +81,7 @@ public class TaskbarService extends Service {
     static void showTaskbar() {
         hiddenState = false;
         if (instance != null) {
-            instance.peeking = false;
+            instance.clearPeekState();
             instance.applyVisibility();
         } else {
             TaskbarAccessibilityService.hideHotspotIfShowing();
@@ -90,7 +91,7 @@ public class TaskbarService extends Service {
     static void hideTaskbar() {
         hiddenState = true;
         if (instance != null) {
-            instance.peeking = false;
+            instance.clearPeekState();
             instance.applyVisibility();
         } else {
             TaskbarAccessibilityService.hideBarIfShowing();
@@ -113,13 +114,27 @@ public class TaskbarService extends Service {
             return;
         }
         if (instance != null) {
-            instance.handler.removeCallbacks(instance.autoHidePeekRunnable);
-            instance.peeking = false;
+            instance.clearPeekState();
             instance.applyVisibility();
             return;
         }
         TaskbarAccessibilityService.hideBarIfShowing();
         TaskbarAccessibilityService.showHotspotIfHidden(Display.DEFAULT_DISPLAY);
+    }
+
+    /** Tracks whether the cursor/touch is on the peeked taskbar. */
+    static boolean peekHoverChanged(boolean inside) {
+        if (instance == null) {
+            return false;
+        }
+        instance.handler.removeCallbacks(instance.hidePeekRunnable);
+        if (inside) {
+            instance.peekCursorInside = true;
+        } else {
+            instance.peekCursorInside = false;
+            instance.schedulePeekHide();
+        }
+        return true;
     }
 
     @Override
@@ -156,7 +171,7 @@ public class TaskbarService extends Service {
     public void onDestroy() {
         instance = null;
         handler.removeCallbacks(revealRunnable);
-        handler.removeCallbacks(autoHidePeekRunnable);
+        handler.removeCallbacks(hidePeekRunnable);
         displayManager.unregisterDisplayListener(displayListener);
         removeHotspot();
         removeBar();
@@ -180,18 +195,24 @@ public class TaskbarService extends Service {
                 showHotspot();
             }
         } else {
-            peeking = false;
+            clearPeekState();
             removeHotspot();
             TaskbarAccessibilityService.hideHotspotIfShowing();
             showBar();
         }
     }
 
+    private void clearPeekState() {
+        handler.removeCallbacks(hidePeekRunnable);
+        peeking = false;
+        peekCursorInside = false;
+    }
+
     private void showPeekBar() {
         removeHotspot();
+        handler.removeCallbacks(hidePeekRunnable);
+        peekCursorInside = true;
         showBar(true);
-        handler.removeCallbacks(autoHidePeekRunnable);
-        handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
     }
 
     private void showBar() {
@@ -236,12 +257,35 @@ public class TaskbarService extends Service {
 
         if (peekMode) {
             bar.setOnClickListener(v -> endPeek());
-            bar.setOnTouchListener((v, event) -> {
-                if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
-                    endPeek();
-                    return true;
+            bar.setOnHoverListener((v, event) -> {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_HOVER_ENTER:
+                    case MotionEvent.ACTION_HOVER_MOVE:
+                        peekHoverChanged(true);
+                        return true;
+                    case MotionEvent.ACTION_HOVER_EXIT:
+                        peekHoverChanged(false);
+                        return true;
+                    default:
+                        return false;
                 }
-                return false;
+            });
+            bar.setOnTouchListener((v, event) -> {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_OUTSIDE:
+                        endPeek();
+                        return true;
+                    case MotionEvent.ACTION_DOWN:
+                        // Touch on the bar keeps it visible.
+                        peekHoverChanged(true);
+                        return false;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        peekHoverChanged(false);
+                        return false;
+                    default:
+                        return false;
+                }
             });
         }
 
@@ -344,6 +388,15 @@ public class TaskbarService extends Service {
             }
         }
         hotspot = null;
+    }
+
+    private void schedulePeekHide() {
+        handler.removeCallbacks(hidePeekRunnable);
+        handler.postDelayed(() -> {
+            if (peeking && !peekCursorInside) {
+                endPeek();
+            }
+        }, PEEK_CURSOR_LEAVE_HIDE_MS);
     }
 
     private void scheduleReveal() {
