@@ -59,6 +59,10 @@ final class TaskbarBar {
         });
         bar.addView(menu);
 
+        bar.addView(navButton(context, "◀", listener::onBack));
+        bar.addView(navButton(context, "●", listener::onHome));
+        bar.addView(navButton(context, "■", listener::onRecents));
+
         List<String> items = new ArrayList<>(Recents.pinned(context));
         for (String pkg : Recents.recent(context)) {
             if (!items.contains(pkg)) {
@@ -97,10 +101,6 @@ final class TaskbarBar {
 
         View spacer = new View(context);
         bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-
-        bar.addView(navButton(context, "◀", listener::onBack));
-        bar.addView(navButton(context, "●", listener::onHome));
-        bar.addView(navButton(context, "■", listener::onRecents));
 
         TextView clock = new TextView(context);
         clock.setTextColor(Color.WHITE);
