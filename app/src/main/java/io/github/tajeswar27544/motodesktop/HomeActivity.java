@@ -54,6 +54,14 @@ public class HomeActivity extends Activity {
         }
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            TaskbarService.showTaskbar();
+        }
+    }
+
     private View placeholder() {
         View view = new View(this);
         view.setBackgroundColor(Color.TRANSPARENT);
