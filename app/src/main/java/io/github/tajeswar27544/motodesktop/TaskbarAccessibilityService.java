@@ -231,14 +231,6 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
     private void revealFromHotspot() {
         revealScheduled = false;
-        TaskbarService.showTaskbar();
-        try {
-            Intent intent = new Intent(this, TaskbarService.class);
-            intent.setAction(TaskbarService.ACTION_SHOW);
-            intent.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
-            startForegroundService(intent);
-        } catch (Exception ignored) {
-            // Best effort; static state is already updated.
-        }
+        TaskbarService.peekTaskbar();
     }
 }

@@ -36,9 +36,13 @@ public class TaskbarService extends Service {
     private static TaskbarService instance;
     private static boolean hiddenState = false;
 
+    private static final long PEEK_AUTO_HIDE_MS = 4000;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
+    private final Runnable autoHidePeekRunnable = this::endPeek;
     private boolean revealScheduled = false;
+    private boolean peeking = false;
 
     private DisplayManager displayManager;
     private WindowManager windowManager;
@@ -77,6 +81,7 @@ public class TaskbarService extends Service {
     static void showTaskbar() {
         hiddenState = false;
         if (instance != null) {
+            instance.peeking = false;
             instance.applyVisibility();
         } else {
             TaskbarAccessibilityService.hideHotspotIfShowing();
@@ -86,10 +91,40 @@ public class TaskbarService extends Service {
     static void hideTaskbar() {
         hiddenState = true;
         if (instance != null) {
+            instance.peeking = false;
             instance.applyVisibility();
         } else {
             TaskbarAccessibilityService.hideBarIfShowing();
             TaskbarAccessibilityService.showHotspotIfHidden(Display.DEFAULT_DISPLAY);
+        }
+    }
+
+    static void peekTaskbar() {
+        if (!hiddenState) {
+            return;
+        }
+        if (instance != null) {
+            instance.peeking = true;
+            instance.showPeekBar();
+        }
+    }
+
+    static void endPeek() {
+        if (instance != null) {
+            instance.handler.removeCallbacks(instance.autoHidePeekRunnable);
+            if (instance.peeking) {
+                instance.peeking = false;
+                instance.applyVisibility();
+                return;
+            }
+        }
+        TaskbarAccessibilityService.hideBarIfShowing();
+        if (hiddenState) {
+            if (instance != null) {
+                instance.applyVisibility();
+            } else {
+                TaskbarAccessibilityService.showHotspotIfHidden(Display.DEFAULT_DISPLAY);
+            }
         }
     }
 
@@ -127,6 +162,7 @@ public class TaskbarService extends Service {
     public void onDestroy() {
         instance = null;
         handler.removeCallbacks(revealRunnable);
+        handler.removeCallbacks(autoHidePeekRunnable);
         displayManager.unregisterDisplayListener(displayListener);
         removeHotspot();
         removeBar();
@@ -150,13 +186,25 @@ public class TaskbarService extends Service {
                 showHotspot();
             }
         } else {
+            peeking = false;
             removeHotspot();
             TaskbarAccessibilityService.hideHotspotIfShowing();
             showBar();
         }
     }
 
+    private void showPeekBar() {
+        removeHotspot();
+        showBar(true);
+        handler.removeCallbacks(autoHidePeekRunnable);
+        handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
+    }
+
     private void showBar() {
+        showBar(false);
+    }
+
+    private void showBar(boolean peekMode) {
         removeBar();
         TaskbarAccessibilityService.hideBarIfShowing();
         Display display = displayManager.getDisplay(displayId);
@@ -175,15 +223,33 @@ public class TaskbarService extends Service {
         bar = TaskbarBar.build(displayContext,
                 TaskbarActions.listener(displayContext, displayId));
 
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        if (peekMode) {
+            flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        }
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                flags,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM;
         params.setTitle("Taskbar");
+
+        if (peekMode) {
+            bar.setOnTouchListener((v, event) -> {
+                if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                    endPeek();
+                } else if (event.getAction() == MotionEvent.ACTION_DOWN
+                        || event.getAction() == MotionEvent.ACTION_MOVE
+                        || event.getAction() == MotionEvent.ACTION_HOVER_MOVE) {
+                    handler.removeCallbacks(autoHidePeekRunnable);
+                    handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
+                }
+                return false;
+            });
+        }
 
         try {
             windowManager.addView(bar, params);
@@ -304,7 +370,7 @@ public class TaskbarService extends Service {
         if (!hiddenState) {
             return;
         }
-        showTaskbar();
+        peekTaskbar();
     }
 
     private static int dp(Context context, int value) {
