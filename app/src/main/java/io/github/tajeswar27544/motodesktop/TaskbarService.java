@@ -40,7 +40,7 @@ public class TaskbarService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
-    private final Runnable autoHidePeekRunnable = this::endPeek;
+    private final Runnable autoHidePeekRunnable = TaskbarService::endPeek;
     private boolean revealScheduled = false;
     private boolean peeking = false;
 
