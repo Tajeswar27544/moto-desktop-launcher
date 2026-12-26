@@ -35,9 +35,37 @@ public class HomeActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        TaskbarService.showTaskbar();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         TaskbarService.showTaskbar();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        TaskbarService.showTaskbar();
+    }
+
+    @Override
+    public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
+        super.onTopResumedActivityChanged(isTopResumedActivity);
+        if (isTopResumedActivity) {
+            TaskbarService.showTaskbar();
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            TaskbarService.showTaskbar();
+        }
     }
 
     private View placeholder() {

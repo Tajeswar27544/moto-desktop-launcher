@@ -88,11 +88,14 @@ public class TaskbarService extends Service {
             int id = intent.getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY);
             if (id != displayId) {
                 removeBar();
+                TaskbarAccessibilityService.hideBarIfShowing();
                 displayId = id;
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification());
-        showBar();
+        if (!hidden) {
+            showBar();
+        }
         return START_NOT_STICKY;
     }
 
@@ -111,6 +114,7 @@ public class TaskbarService extends Service {
 
     private void showBar() {
         removeBar();
+        TaskbarAccessibilityService.hideBarIfShowing();
         if (hidden) {
             return;
         }
