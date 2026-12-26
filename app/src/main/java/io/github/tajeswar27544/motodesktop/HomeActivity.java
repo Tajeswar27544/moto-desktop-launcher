@@ -35,12 +35,6 @@ public class HomeActivity extends Activity {
     }
 
     @Override
-    protected void onStart() {
-        super.onStart();
-        TaskbarService.showTaskbar();
-    }
-
-    @Override
     protected void onResume() {
         super.onResume();
         TaskbarService.showTaskbar();
@@ -56,14 +50,6 @@ public class HomeActivity extends Activity {
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
         super.onTopResumedActivityChanged(isTopResumedActivity);
         if (isTopResumedActivity) {
-            TaskbarService.showTaskbar();
-        }
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
             TaskbarService.showTaskbar();
         }
     }
