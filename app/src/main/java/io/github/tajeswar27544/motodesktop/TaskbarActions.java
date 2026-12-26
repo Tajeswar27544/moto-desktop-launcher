@@ -35,7 +35,7 @@ final class TaskbarActions {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchDisplayId(displayId);
-        TaskbarService.showTaskbar();
+        showTaskbar(context, displayId);
         context.startActivity(intent, options.toBundle());
     }
 
@@ -48,7 +48,23 @@ final class TaskbarActions {
         Recents.note(context, pkg);
         ActivityOptions options = Apps.windowOptions(context);
         options.setLaunchDisplayId(displayId);
-        TaskbarService.hideTaskbar();
+        hideTaskbar(context, displayId);
         context.startActivity(intent, options.toBundle());
+    }
+
+    private static void showTaskbar(Context context, int displayId) {
+        TaskbarService.showTaskbar();
+        Intent service = new Intent(context, TaskbarService.class);
+        service.setAction(TaskbarService.ACTION_SHOW);
+        service.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
+        context.startForegroundService(service);
+    }
+
+    private static void hideTaskbar(Context context, int displayId) {
+        TaskbarService.hideTaskbar();
+        Intent service = new Intent(context, TaskbarService.class);
+        service.setAction(TaskbarService.ACTION_HIDE);
+        service.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
+        context.startForegroundService(service);
     }
 }

@@ -50,8 +50,24 @@ final class Apps {
             return;
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        TaskbarService.hideTaskbar();
+        hideTaskbar(context);
         context.startActivity(intent, windowOptions(context).toBundle());
+    }
+
+    private static void hideTaskbar(Context context) {
+        TaskbarService.hideTaskbar();
+        try {
+            Intent service = new Intent(context, TaskbarService.class);
+            service.setAction(TaskbarService.ACTION_HIDE);
+            if (context instanceof android.app.Activity) {
+                android.app.Activity activity = (android.app.Activity) context;
+                service.putExtra(TaskbarService.EXTRA_DISPLAY_ID,
+                        activity.getWindowManager().getDefaultDisplay().getDisplayId());
+            }
+            context.startForegroundService(service);
+        } catch (Exception ignored) {
+            // Best effort; static hidden state already prevents re-show.
+        }
     }
 
     /**

@@ -21,12 +21,8 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int displayId = getWindowManager().getDefaultDisplay().getDisplayId();
-
         if (Settings.canDrawOverlays(this)) {
-            Intent service = new Intent(this, TaskbarService.class);
-            service.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
-            startForegroundService(service);
+            ensureTaskbar();
             setContentView(placeholder());
         } else {
             Toast.makeText(this, R.string.overlay_hint, Toast.LENGTH_LONG).show();
@@ -35,30 +31,39 @@ public class HomeActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        ensureTaskbar();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
-        TaskbarService.showTaskbar();
+        ensureTaskbar();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        TaskbarService.showTaskbar();
+        ensureTaskbar();
     }
 
     @Override
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
         super.onTopResumedActivityChanged(isTopResumedActivity);
         if (isTopResumedActivity) {
-            TaskbarService.showTaskbar();
+            ensureTaskbar();
         }
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) {
+    private void ensureTaskbar() {
+        if (Settings.canDrawOverlays(this)) {
             TaskbarService.showTaskbar();
+            Intent service = new Intent(this, TaskbarService.class);
+            service.setAction(TaskbarService.ACTION_SHOW);
+            service.putExtra(TaskbarService.EXTRA_DISPLAY_ID,
+                    getWindowManager().getDefaultDisplay().getDisplayId());
+            startForegroundService(service);
         }
     }
 

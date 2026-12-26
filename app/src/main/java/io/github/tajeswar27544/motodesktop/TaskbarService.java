@@ -22,17 +22,19 @@ import android.view.WindowManager;
 public class TaskbarService extends Service {
 
     static final String EXTRA_DISPLAY_ID = "display_id";
+    static final String ACTION_SHOW = "io.github.tajeswar27544.motodesktop.action.SHOW_TASKBAR";
+    static final String ACTION_HIDE = "io.github.tajeswar27544.motodesktop.action.HIDE_TASKBAR";
 
     private static final String CHANNEL_ID = "taskbar";
     private static final int NOTIFICATION_ID = 1;
 
     private static TaskbarService instance;
+    private static boolean hiddenState = false;
 
     private DisplayManager displayManager;
     private WindowManager windowManager;
     private View bar;
     private int displayId = Display.DEFAULT_DISPLAY;
-    private boolean hidden = false;
 
     private final DisplayManager.DisplayListener displayListener =
             new DisplayManager.DisplayListener() {
@@ -54,23 +56,23 @@ public class TaskbarService extends Service {
 
     /** Re-renders the taskbar, e.g. after the accessibility service changed. */
     static void refreshTaskbar() {
-        if (instance != null && !instance.hidden) {
+        if (instance != null && !hiddenState) {
             instance.showBar();
         }
     }
 
     static void showTaskbar() {
+        hiddenState = false;
         if (instance != null) {
-            instance.hidden = false;
             instance.showBar();
         }
     }
 
     static void hideTaskbar() {
+        hiddenState = true;
+        TaskbarAccessibilityService.hideBarIfShowing();
         if (instance != null) {
-            instance.hidden = true;
             instance.removeBar();
-            TaskbarAccessibilityService.hideBarIfShowing();
         }
     }
 
@@ -84,19 +86,29 @@ public class TaskbarService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && intent.hasExtra(EXTRA_DISPLAY_ID)) {
-            int id = intent.getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY);
-            if (id != displayId) {
-                removeBar();
-                TaskbarAccessibilityService.hideBarIfShowing();
-                displayId = id;
+        if (intent != null) {
+            if (ACTION_HIDE.equals(intent.getAction())) {
+                hiddenState = true;
+            } else if (ACTION_SHOW.equals(intent.getAction())) {
+                hiddenState = false;
+            }
+            if (intent.hasExtra(EXTRA_DISPLAY_ID)) {
+                int id = intent.getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY);
+                if (id != displayId) {
+                    removeBar();
+                    TaskbarAccessibilityService.hideBarIfShowing();
+                    displayId = id;
+                }
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification());
-        if (!hidden) {
+        if (hiddenState) {
+            removeBar();
+            TaskbarAccessibilityService.hideBarIfShowing();
+        } else {
             showBar();
         }
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override
@@ -115,7 +127,7 @@ public class TaskbarService extends Service {
     private void showBar() {
         removeBar();
         TaskbarAccessibilityService.hideBarIfShowing();
-        if (hidden) {
+        if (hiddenState) {
             return;
         }
         Display display = displayManager.getDisplay(displayId);
