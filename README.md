@@ -25,6 +25,67 @@ mode, scrcpy virtual displays and DeX-like setups.
   content.
 - No external dependencies.
 
+## Requirements
+
+- A Motorola/Android device connected over USB with debugging enabled
+- Linux with `adb` (`android-tools`) and `scrcpy`
+- Optional: `gh` (to download the latest CI APK), `update-desktop-database`
+
+## Install
+
+One line:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tajeswar27544/moto-desktop-launcher/main/moto-desktop-launcher-install.sh | bash
+```
+
+Or from a clone:
+
+```bash
+git clone https://github.com/Tajeswar27544/moto-desktop-launcher
+cd moto-desktop-launcher
+./moto-desktop-launcher-install.sh
+```
+
+The installer:
+
+- installs the APK on the connected Android device (local build, a given APK
+  path, or the latest CI artifact via `gh`) and grants overlay/usage-access
+- writes `~/.local/bin/moto-desktop-launcher` (session launcher)
+- creates `~/.local/share/applications/moto-desktop-launcher.desktop`
+
+Re-running it updates everything. Pass an APK path to install a specific build:
+
+```bash
+./moto-desktop-launcher-install.sh install path/to/app-debug.apk
+```
+
+Optional - to keep the taskbar visible while the phone is locked, enable
+**Moto Desktop** under Settings → Accessibility (it only draws the taskbar; it
+does not read screen content).
+
+## Usage
+
+- Launch **Moto Desktop Launcher** from the app menu, or run `moto-desktop-launcher`.
+- Run `moto-desktop-launcher <display_id>` to target a specific display.
+- The session script starts a scrcpy display if none is running, launches Moto
+  Desktop on it, and keeps scrcpy alive.
+
+## Configuration
+
+Environment variables (used when starting the session):
+
+```bash
+MOTO_RESOLUTION=1920x1080 MOTO_DENSITY=240 MOTO_BITRATE=30M moto-desktop-launcher
+```
+
+## Uninstall
+
+```bash
+moto-desktop-launcher uninstall
+# or: ./moto-desktop-launcher-install.sh uninstall
+```
+
 ## Build
 
 Open the project in Android Studio, or with Gradle 8.9+ and JDK 17:
@@ -36,62 +97,15 @@ gradle assembleDebug
 The debug APK lands in `app/build/outputs/apk/debug/`. Every push is also
 built by GitHub Actions and the APK is uploaded as a workflow artifact.
 
-## Install
-
-One command sets everything up on the phone and on this machine:
-
-```bash
-./scripts/install.sh
-```
-
-It:
-
-- installs the APK on the connected Android device (local build, a given APK
-  path, or the latest CI artifact via `gh`) and grants the overlay and
-  usage-access permissions
-- writes `~/.local/bin/moto-desktop-session`
-- creates `~/.local/share/applications/moto-desktop-launcher.desktop` ("Moto
-  Desktop" in the app menu)
-- starts the session in a new shell, detached (no terminal window; the log is
-  in `~/.local/state/moto-desktop/session.log`)
-
-Re-running it updates all of the above. Use `--no-start` to skip the last step,
-and `./scripts/install.sh path/to/app-debug.apk` to install a specific build.
-
-The session script starts the desktop: it starts a scrcpy display if none is
-running, launches Moto Desktop on it, and keeps scrcpy alive.
-
-Optional - to keep the taskbar visible while the phone is locked, enable
-**Moto Desktop** under Settings → Accessibility (it only draws the taskbar, it
-does not read screen content).
-
-## Uninstall
-
-```bash
-./scripts/uninstall.sh
-```
-
-## Start manually
-
-```bash
-./scripts/start-desktop.sh       # existing display, or starts scrcpy if none
-./scripts/start-desktop.sh 3     # or a specific display id
-```
-
-Everything is self-contained: the scripts only need `adb`, `scrcpy` and
-(optionally) `gh` to download CI builds. No other project is required.
-
-Apps opened from the taskbar or drawer start as resizable freeform windows
-that leave room for the taskbar (via `ActivityOptions.setLaunchBounds`).
-
 ## Layout
 
 ```
+moto-desktop-launcher-install.sh   # CLI installer (curl-able)
 app/src/main/java/io/github/tajeswar27544/motodesktop/
 app/src/main/AndroidManifest.xml
-scripts/install.sh
-scripts/start-desktop.sh
-scripts/uninstall.sh
+scripts/install.sh                 # wrapper -> top-level installer
+scripts/start-desktop.sh           # standalone session script (kept in sync)
+scripts/uninstall.sh               # wrapper -> top-level installer
 .github/workflows/build.yml
 RESEARCH.md
 ```
