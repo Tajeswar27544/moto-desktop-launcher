@@ -35,6 +35,7 @@ final class TaskbarActions {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         ActivityOptions options = ActivityOptions.makeBasic();
         options.setLaunchDisplayId(displayId);
+        TaskbarService.showTaskbar();
         context.startActivity(intent, options.toBundle());
     }
 
@@ -47,6 +48,7 @@ final class TaskbarActions {
         Recents.note(context, pkg);
         ActivityOptions options = Apps.windowOptions(context);
         options.setLaunchDisplayId(displayId);
+        TaskbarService.hideTaskbar();
         context.startActivity(intent, options.toBundle());
     }
 }

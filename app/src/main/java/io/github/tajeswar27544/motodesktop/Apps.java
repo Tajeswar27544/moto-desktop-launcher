@@ -50,6 +50,7 @@ final class Apps {
             return;
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        TaskbarService.hideTaskbar();
         context.startActivity(intent, windowOptions(context).toBundle());
     }
 

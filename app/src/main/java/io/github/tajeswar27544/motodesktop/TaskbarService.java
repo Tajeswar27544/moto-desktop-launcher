@@ -32,6 +32,7 @@ public class TaskbarService extends Service {
     private WindowManager windowManager;
     private View bar;
     private int displayId = Display.DEFAULT_DISPLAY;
+    private boolean hidden = false;
 
     private final DisplayManager.DisplayListener displayListener =
             new DisplayManager.DisplayListener() {
@@ -53,8 +54,23 @@ public class TaskbarService extends Service {
 
     /** Re-renders the taskbar, e.g. after the accessibility service changed. */
     static void refreshTaskbar() {
-        if (instance != null) {
+        if (instance != null && !instance.hidden) {
             instance.showBar();
+        }
+    }
+
+    static void showTaskbar() {
+        if (instance != null) {
+            instance.hidden = false;
+            instance.showBar();
+        }
+    }
+
+    static void hideTaskbar() {
+        if (instance != null) {
+            instance.hidden = true;
+            instance.removeBar();
+            TaskbarAccessibilityService.hideBarIfShowing();
         }
     }
 
@@ -95,6 +111,9 @@ public class TaskbarService extends Service {
 
     private void showBar() {
         removeBar();
+        if (hidden) {
+            return;
+        }
         Display display = displayManager.getDisplay(displayId);
         if (display == null) {
             stopSelf();

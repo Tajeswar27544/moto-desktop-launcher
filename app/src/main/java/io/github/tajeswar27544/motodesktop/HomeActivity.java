@@ -34,6 +34,12 @@ public class HomeActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        TaskbarService.showTaskbar();
+    }
+
     private View placeholder() {
         View view = new View(this);
         view.setBackgroundColor(Color.TRANSPARENT);

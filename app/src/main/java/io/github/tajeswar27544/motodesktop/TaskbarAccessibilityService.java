@@ -26,6 +26,12 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         return instance;
     }
 
+    static void hideBarIfShowing() {
+        if (instance != null) {
+            instance.removeBar();
+        }
+    }
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
