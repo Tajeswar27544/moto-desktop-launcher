@@ -87,6 +87,18 @@ public class HomeActivity extends Activity {
                 Recents.note(HomeActivity.this, pkg);
                 Apps.launch(HomeActivity.this, pkg);
             }
+
+            @Override
+            public void onBack() {
+            }
+
+            @Override
+            public void onHome() {
+            }
+
+            @Override
+            public void onRecents() {
+            }
         });
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,

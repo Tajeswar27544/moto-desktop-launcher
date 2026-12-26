@@ -21,6 +21,33 @@ final class TaskbarActions {
             public void onLaunch(String pkg) {
                 launch(context, displayId, pkg);
             }
+
+            @Override
+            public void onBack() {
+                if (!TaskbarAccessibilityService.back()) {
+                    // Fallback for when accessibility service is not enabled.
+                    sendKey("KEYCODE_BACK");
+                }
+            }
+
+            @Override
+            public void onHome() {
+                if (TaskbarAccessibilityService.homeAction()) {
+                    return;
+                }
+                Intent intent = new Intent(context, HomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                ActivityOptions options = ActivityOptions.makeBasic();
+                options.setLaunchDisplayId(displayId);
+                context.startActivity(intent, options.toBundle());
+            }
+
+            @Override
+            public void onRecents() {
+                if (!TaskbarAccessibilityService.recents()) {
+                    sendKey("KEYCODE_APP_SWITCH");
+                }
+            }
         };
     }
 
@@ -66,5 +93,14 @@ final class TaskbarActions {
         service.setAction(TaskbarService.ACTION_HIDE);
         service.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
         context.startForegroundService(service);
+    }
+
+    private static void sendKey(String keyCode) {
+        try {
+            // Best-effort fallback when accessibility navigation is unavailable.
+            Runtime.getRuntime().exec(new String[] {"sh", "-c", "input keyevent " + keyCode});
+        } catch (Exception ignored) {
+            // no-op
+        }
     }
 }

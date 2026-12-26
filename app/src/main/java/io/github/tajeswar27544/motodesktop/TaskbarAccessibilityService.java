@@ -249,6 +249,22 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         return instance.showPeekBar(displayId);
     }
 
+    static boolean canNavigate() {
+        return instance != null;
+    }
+
+    static boolean back() {
+        return instance != null && instance.performGlobalAction(GLOBAL_ACTION_BACK);
+    }
+
+    static boolean homeAction() {
+        return instance != null && instance.performGlobalAction(GLOBAL_ACTION_HOME);
+    }
+
+    static boolean recents() {
+        return instance != null && instance.performGlobalAction(GLOBAL_ACTION_RECENTS);
+    }
+
     private void scheduleReveal() {
         if (revealScheduled) return;
         revealScheduled = true;

@@ -25,6 +25,12 @@ final class TaskbarBar {
         void onApps();
 
         void onLaunch(String pkg);
+
+        void onBack();
+
+        void onHome();
+
+        void onRecents();
     }
 
     private static final int MAX_ITEMS = 8;
@@ -92,6 +98,10 @@ final class TaskbarBar {
         View spacer = new View(context);
         bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
+        bar.addView(navButton(context, "\u25C0", listener::onBack));
+        bar.addView(navButton(context, "\u25CF", listener::onHome));
+        bar.addView(navButton(context, "\u25A0", listener::onRecents));
+
         TextView clock = new TextView(context);
         clock.setTextColor(Color.WHITE);
         clock.setTextSize(16);
@@ -100,6 +110,21 @@ final class TaskbarBar {
         bar.addView(clock);
 
         return bar;
+    }
+
+    private static TextView navButton(Context context, String label, Runnable action) {
+        TextView button = new TextView(context);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(18);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6));
+        button.setClickable(true);
+        button.setOnClickListener(v -> {
+            TaskbarService.endPeek();
+            action.run();
+        });
+        return button;
     }
 
     private static int dp(Context context, int value) {
