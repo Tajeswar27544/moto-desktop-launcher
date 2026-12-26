@@ -110,6 +110,7 @@ public class TaskbarService extends Service {
     }
 
     static void endPeek() {
+        TaskbarAccessibilityService.endPeekIfAvailable();
         if (instance != null) {
             instance.handler.removeCallbacks(instance.autoHidePeekRunnable);
             if (instance.peeking) {
@@ -195,6 +196,11 @@ public class TaskbarService extends Service {
 
     private void showPeekBar() {
         removeHotspot();
+        TaskbarAccessibilityService accessibility = TaskbarAccessibilityService.getInstance();
+        if (accessibility != null && accessibility.showPeekBar(displayId)) {
+            removeBar();
+            return;
+        }
         showBar(true);
         handler.removeCallbacks(autoHidePeekRunnable);
         handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
@@ -239,15 +245,24 @@ public class TaskbarService extends Service {
 
         if (peekMode) {
             bar.setOnTouchListener((v, event) -> {
-                if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
-                    endPeek();
-                } else if (event.getAction() == MotionEvent.ACTION_DOWN
-                        || event.getAction() == MotionEvent.ACTION_MOVE
-                        || event.getAction() == MotionEvent.ACTION_HOVER_MOVE) {
-                    handler.removeCallbacks(autoHidePeekRunnable);
-                    handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_OUTSIDE:
+                        endPeek();
+                        return true;
+                    case MotionEvent.ACTION_DOWN:
+                    case MotionEvent.ACTION_MOVE:
+                    case MotionEvent.ACTION_HOVER_MOVE:
+                        handler.removeCallbacks(autoHidePeekRunnable);
+                        handler.postDelayed(autoHidePeekRunnable, PEEK_AUTO_HIDE_MS);
+                        return false;
+                    case MotionEvent.ACTION_UP:
+                        // Tap on taskbar background/empty space dismisses peek.
+                        v.performClick();
+                        endPeek();
+                        return true;
+                    default:
+                        return false;
                 }
-                return false;
             });
         }
 

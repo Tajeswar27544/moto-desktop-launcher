@@ -46,7 +46,11 @@ final class TaskbarBar {
         menu.setTextSize(14);
         menu.setTypeface(Typeface.DEFAULT_BOLD);
         menu.setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8));
-        menu.setOnClickListener(v -> listener.onApps());
+        menu.setClickable(true);
+        menu.setOnClickListener(v -> {
+            TaskbarService.endPeek();
+            listener.onApps();
+        });
         bar.addView(menu);
 
         List<String> items = new ArrayList<>(Recents.pinned(context));
@@ -68,7 +72,11 @@ final class TaskbarBar {
                 continue;
             }
             icon.setPadding(dp(context, 6), dp(context, 6), dp(context, 6), dp(context, 6));
-            icon.setOnClickListener(v -> listener.onLaunch(pkg));
+            icon.setClickable(true);
+            icon.setOnClickListener(v -> {
+                TaskbarService.endPeek();
+                listener.onLaunch(pkg);
+            });
             icon.setOnLongClickListener(v -> {
                 Recents.togglePin(context, pkg);
                 Toast.makeText(context,
