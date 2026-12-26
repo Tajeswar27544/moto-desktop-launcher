@@ -98,9 +98,9 @@ final class TaskbarBar {
         View spacer = new View(context);
         bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        bar.addView(navButton(context, "\u25C0", listener::onBack));
-        bar.addView(navButton(context, "\u25CF", listener::onHome));
-        bar.addView(navButton(context, "\u25A0", listener::onRecents));
+        bar.addView(navButton(context, "◀", listener::onBack));
+        bar.addView(navButton(context, "●", listener::onHome));
+        bar.addView(navButton(context, "■", listener::onRecents));
 
         TextView clock = new TextView(context);
         clock.setTextColor(Color.WHITE);

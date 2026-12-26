@@ -3,6 +3,7 @@ package io.github.tajeswar27544.motodesktop;
 import android.app.ActivityOptions;
 import android.content.Context;
 import android.content.Intent;
+import android.widget.Toast;
 
 /** Taskbar actions shared by the overlay and accessibility renderers. */
 final class TaskbarActions {
@@ -24,29 +25,49 @@ final class TaskbarActions {
 
             @Override
             public void onBack() {
-                if (!TaskbarAccessibilityService.back()) {
-                    // Fallback for when accessibility service is not enabled.
-                    sendKey("KEYCODE_BACK");
+                AppDrawerActivity drawer = AppDrawerActivity.getInstance();
+                if (drawer != null) {
+                    drawer.finish();
+                    return;
                 }
+                if (TaskbarAccessibilityService.back()) {
+                    return;
+                }
+                if (context instanceof android.app.Activity) {
+                    ((android.app.Activity) context).onBackPressed();
+                    return;
+                }
+                notifyNeedsAccessibility(context, "Back");
             }
 
             @Override
             public void onHome() {
-                if (TaskbarAccessibilityService.homeAction()) {
-                    return;
+                AppDrawerActivity drawer = AppDrawerActivity.getInstance();
+                if (drawer != null) {
+                    drawer.finish();
                 }
                 Intent intent = new Intent(context, HomeActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 ActivityOptions options = ActivityOptions.makeBasic();
                 options.setLaunchDisplayId(displayId);
-                context.startActivity(intent, options.toBundle());
+                try {
+                    showTaskbar(context, displayId);
+                    context.startActivity(intent, options.toBundle());
+                } catch (Exception e) {
+                    if (!TaskbarAccessibilityService.homeAction()) {
+                        notifyNeedsAccessibility(context, "Home");
+                    }
+                }
             }
 
             @Override
             public void onRecents() {
-                if (!TaskbarAccessibilityService.recents()) {
-                    sendKey("KEYCODE_APP_SWITCH");
+                if (TaskbarAccessibilityService.recents()) {
+                    return;
                 }
+                notifyNeedsAccessibility(context, "Recents");
             }
         };
     }
@@ -95,12 +116,9 @@ final class TaskbarActions {
         context.startForegroundService(service);
     }
 
-    private static void sendKey(String keyCode) {
-        try {
-            // Best-effort fallback when accessibility navigation is unavailable.
-            Runtime.getRuntime().exec(new String[] {"sh", "-c", "input keyevent " + keyCode});
-        } catch (Exception ignored) {
-            // no-op
-        }
+    private static void notifyNeedsAccessibility(Context context, String action) {
+        Toast.makeText(context,
+                action + ": enable Moto Desktop accessibility service for system navigation",
+                Toast.LENGTH_SHORT).show();
     }
 }
