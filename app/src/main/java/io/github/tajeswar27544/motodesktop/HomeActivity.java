@@ -74,11 +74,7 @@ public class HomeActivity extends Activity {
     }
 
     private View fallbackUi() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-
-        layout.addView(new View(this), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout layout = new FrameLayout(this);
 
         View bar = TaskbarBar.build(this, new TaskbarBar.Listener() {
             @Override
@@ -92,9 +88,11 @@ public class HomeActivity extends Activity {
                 Apps.launch(HomeActivity.this, pkg);
             }
         });
-        layout.addView(bar, new LinearLayout.LayoutParams(
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        layout.addView(bar, params);
 
         return layout;
     }

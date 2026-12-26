@@ -8,9 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -27,13 +30,21 @@ public class TaskbarService extends Service {
 
     private static final String CHANNEL_ID = "taskbar";
     private static final int NOTIFICATION_ID = 1;
+    private static final long HOTSPOT_DELAY_MS = 1000;
+    private static final int HOTSPOT_DP = 48;
 
     private static TaskbarService instance;
     private static boolean hiddenState = false;
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable revealRunnable = this::revealFromHotspot;
+    private boolean revealScheduled = false;
+
     private DisplayManager displayManager;
     private WindowManager windowManager;
+    private WindowManager hotspotWindowManager;
     private View bar;
+    private View hotspot;
     private int displayId = Display.DEFAULT_DISPLAY;
 
     private final DisplayManager.DisplayListener displayListener =
@@ -55,24 +66,30 @@ public class TaskbarService extends Service {
             };
 
     /** Re-renders the taskbar, e.g. after the accessibility service changed. */
+    /** Re-renders the taskbar, e.g. after the accessibility service changed. */
     static void refreshTaskbar() {
-        if (instance != null && !hiddenState) {
-            instance.showBar();
+        if (instance == null) {
+            return;
         }
+        instance.applyVisibility();
     }
 
     static void showTaskbar() {
         hiddenState = false;
         if (instance != null) {
-            instance.showBar();
+            instance.applyVisibility();
+        } else {
+            TaskbarAccessibilityService.hideHotspotIfShowing();
         }
     }
 
     static void hideTaskbar() {
         hiddenState = true;
-        TaskbarAccessibilityService.hideBarIfShowing();
         if (instance != null) {
-            instance.removeBar();
+            instance.applyVisibility();
+        } else {
+            TaskbarAccessibilityService.hideBarIfShowing();
+            TaskbarAccessibilityService.showHotspotIfHidden(Display.DEFAULT_DISPLAY);
         }
     }
 
@@ -102,19 +119,16 @@ public class TaskbarService extends Service {
             }
         }
         startForeground(NOTIFICATION_ID, buildNotification());
-        if (hiddenState) {
-            removeBar();
-            TaskbarAccessibilityService.hideBarIfShowing();
-        } else {
-            showBar();
-        }
+        applyVisibility();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         instance = null;
+        handler.removeCallbacks(revealRunnable);
         displayManager.unregisterDisplayListener(displayListener);
+        removeHotspot();
         removeBar();
         super.onDestroy();
     }
@@ -124,12 +138,27 @@ public class TaskbarService extends Service {
         return null;
     }
 
+    private void applyVisibility() {
+        if (hiddenState) {
+            removeBar();
+            TaskbarAccessibilityService.hideBarIfShowing();
+            if (TaskbarAccessibilityService.getInstance() != null) {
+                removeHotspot();
+                TaskbarAccessibilityService.showHotspotIfHidden(displayId);
+            } else {
+                TaskbarAccessibilityService.hideHotspotIfShowing();
+                showHotspot();
+            }
+        } else {
+            removeHotspot();
+            TaskbarAccessibilityService.hideHotspotIfShowing();
+            showBar();
+        }
+    }
+
     private void showBar() {
         removeBar();
         TaskbarAccessibilityService.hideBarIfShowing();
-        if (hiddenState) {
-            return;
-        }
         Display display = displayManager.getDisplay(displayId);
         if (display == null) {
             stopSelf();
@@ -173,6 +202,113 @@ public class TaskbarService extends Service {
             }
             bar = null;
         }
+    }
+
+    private void showHotspot() {
+        if (hotspot != null) {
+            return;
+        }
+        Display display = displayManager.getDisplay(displayId);
+        if (display == null) {
+            return;
+        }
+        Context displayContext = createDisplayContext(display);
+        hotspotWindowManager = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
+
+        View view = new View(displayContext);
+        view.setBackgroundColor(0x01000000); // almost transparent but present
+        view.setOnHoverListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_HOVER_ENTER:
+                    scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_HOVER_MOVE:
+                    if (!revealScheduled) {
+                        scheduleReveal();
+                    }
+                    return true;
+                case MotionEvent.ACTION_HOVER_EXIT:
+                case MotionEvent.ACTION_CANCEL:
+                    cancelReveal();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!revealScheduled) {
+                        scheduleReveal();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_OUTSIDE:
+                    cancelReveal();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        int size = dp(displayContext, HOTSPOT_DP);
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                size,
+                size,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.BOTTOM | Gravity.START;
+        params.setTitle("TaskbarHotspot");
+
+        try {
+            hotspotWindowManager.addView(view, params);
+            hotspot = view;
+        } catch (Exception ignored) {
+            hotspot = null;
+        }
+    }
+
+    private void removeHotspot() {
+        cancelReveal();
+        if (hotspot != null && hotspotWindowManager != null) {
+            try {
+                hotspotWindowManager.removeView(hotspot);
+            } catch (Exception ignored) {
+                // already detached
+            }
+        }
+        hotspot = null;
+    }
+
+    private void scheduleReveal() {
+        if (revealScheduled) {
+            return;
+        }
+        revealScheduled = true;
+        handler.postDelayed(revealRunnable, HOTSPOT_DELAY_MS);
+    }
+
+    private void cancelReveal() {
+        revealScheduled = false;
+        handler.removeCallbacks(revealRunnable);
+    }
+
+    private void revealFromHotspot() {
+        revealScheduled = false;
+        if (!hiddenState) {
+            return;
+        }
+        showTaskbar();
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(context.getResources().getDisplayMetrics().density * value);
     }
 
     private Notification buildNotification() {

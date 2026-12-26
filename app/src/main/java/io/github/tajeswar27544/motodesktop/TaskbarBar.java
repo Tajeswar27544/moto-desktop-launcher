@@ -38,6 +38,7 @@ final class TaskbarBar {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
         bar.setBackgroundColor(Color.argb(235, 16, 16, 20));
+        bar.setElevation(dp(context, 8));
 
         TextView menu = new TextView(context);
         menu.setText(R.string.apps_button);

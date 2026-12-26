@@ -2,10 +2,14 @@ package io.github.tajeswar27544.motodesktop;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -17,10 +21,20 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class TaskbarAccessibilityService extends AccessibilityService {
 
+    private static final long HOTSPOT_DELAY_MS = 1000;
+    private static final int HOTSPOT_DP = 48;
+
     private static TaskbarAccessibilityService instance;
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable revealRunnable = this::revealFromHotspot;
+    private boolean revealScheduled = false;
+
     private WindowManager windowManager;
+    private WindowManager hotspotWindowManager;
     private View bar;
+    private View hotspot;
+    private int displayId = Display.DEFAULT_DISPLAY;
 
     static TaskbarAccessibilityService getInstance() {
         return instance;
@@ -29,6 +43,19 @@ public class TaskbarAccessibilityService extends AccessibilityService {
     static void hideBarIfShowing() {
         if (instance != null) {
             instance.removeBar();
+        }
+    }
+
+    static void showHotspotIfHidden(int displayId) {
+        if (instance != null) {
+            instance.displayId = displayId;
+            instance.showHotspot();
+        }
+    }
+
+    static void hideHotspotIfShowing() {
+        if (instance != null) {
+            instance.removeHotspot();
         }
     }
 
@@ -49,6 +76,7 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        removeHotspot();
         removeBar();
         instance = null;
         TaskbarService.refreshTaskbar();
@@ -60,6 +88,8 @@ public class TaskbarAccessibilityService extends AccessibilityService {
      * added, so the caller can fall back to a normal app overlay.
      */
     boolean showBar(int displayId) {
+        this.displayId = displayId;
+        removeHotspot();
         removeBar();
         DisplayManager displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
         Display display = displayManager.getDisplay(displayId);
@@ -104,5 +134,111 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         }
         bar = null;
         windowManager = null;
+    }
+
+    private void showHotspot() {
+        if (hotspot != null) {
+            return;
+        }
+        DisplayManager displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+        Display display = displayManager.getDisplay(displayId);
+        if (display == null) {
+            return;
+        }
+        Context displayContext = createDisplayContext(display);
+        WindowManager wm = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
+
+        View view = new View(displayContext);
+        view.setBackgroundColor(0x01000000);
+        view.setOnHoverListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_HOVER_ENTER:
+                    scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_HOVER_MOVE:
+                    if (!revealScheduled) scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_HOVER_EXIT:
+                case MotionEvent.ACTION_CANCEL:
+                    cancelReveal();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!revealScheduled) scheduleReveal();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_OUTSIDE:
+                    cancelReveal();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        int size = Math.round(displayContext.getResources().getDisplayMetrics().density * HOTSPOT_DP);
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                size,
+                size,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.BOTTOM | Gravity.START;
+        params.setTitle("TaskbarHotspot");
+
+        try {
+            wm.addView(view, params);
+            hotspot = view;
+            hotspotWindowManager = wm;
+        } catch (Exception ignored) {
+            hotspot = null;
+            hotspotWindowManager = null;
+        }
+    }
+
+    private void removeHotspot() {
+        cancelReveal();
+        if (hotspot != null && hotspotWindowManager != null) {
+            try {
+                hotspotWindowManager.removeView(hotspot);
+            } catch (Exception ignored) {
+                // already detached
+            }
+        }
+        hotspot = null;
+        hotspotWindowManager = null;
+    }
+
+    private void scheduleReveal() {
+        if (revealScheduled) return;
+        revealScheduled = true;
+        handler.postDelayed(revealRunnable, HOTSPOT_DELAY_MS);
+    }
+
+    private void cancelReveal() {
+        revealScheduled = false;
+        handler.removeCallbacks(revealRunnable);
+    }
+
+    private void revealFromHotspot() {
+        revealScheduled = false;
+        TaskbarService.showTaskbar();
+        try {
+            Intent intent = new Intent(this, TaskbarService.class);
+            intent.setAction(TaskbarService.ACTION_SHOW);
+            intent.putExtra(TaskbarService.EXTRA_DISPLAY_ID, displayId);
+            startForegroundService(intent);
+        } catch (Exception ignored) {
+            // Best effort; static state is already updated.
+        }
     }
 }
