@@ -110,7 +110,6 @@ public class TaskbarService extends Service {
     }
 
     static void endPeek() {
-        TaskbarAccessibilityService.endPeekIfAvailable();
         if (instance != null) {
             instance.handler.removeCallbacks(instance.autoHidePeekRunnable);
             if (instance.peeking) {
@@ -195,13 +194,6 @@ public class TaskbarService extends Service {
     }
 
     private void showPeekBar() {
-        if (TaskbarAccessibilityService.getInstance() != null) {
-            removeBar();
-            removeHotspot();
-            if (TaskbarAccessibilityService.peekIfAvailable(displayId)) {
-                return;
-            }
-        }
         removeHotspot();
         showBar(true);
         handler.removeCallbacks(autoHidePeekRunnable);
