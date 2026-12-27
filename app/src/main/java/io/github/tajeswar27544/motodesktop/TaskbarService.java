@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
@@ -419,7 +420,7 @@ public class TaskbarService extends Service {
         hotspotWindowManager = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
 
         View view = new View(displayContext);
-        view.setBackgroundColor(0x01000000); // almost transparent but present
+        view.setBackgroundColor(Color.TRANSPARENT); // invisible reveal hotspot
         view.setOnHoverListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_HOVER_ENTER:
