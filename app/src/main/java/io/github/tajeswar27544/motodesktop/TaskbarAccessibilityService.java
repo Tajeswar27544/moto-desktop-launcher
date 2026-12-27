@@ -217,17 +217,6 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
         View view = new View(displayContext);
         view.setBackgroundColor(0x01000000);
-        view.setFocusable(true);
-        view.setFocusableInTouchMode(false);
-        view.setBackground(TaskbarBar.focusHighlight(displayContext));
-        view.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN
-                    && TaskbarBar.isConfirmKey(keyCode)) {
-                TaskbarService.peekTaskbar();
-                return true;
-            }
-            return false;
-        });
         view.setOnHoverListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_HOVER_ENTER:
@@ -267,7 +256,8 @@ public class TaskbarAccessibilityService extends AccessibilityService {
                 size,
                 size,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.START;
         params.setTitle("TaskbarHotspot");

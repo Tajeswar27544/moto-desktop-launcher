@@ -40,10 +40,12 @@ public class TaskbarService extends Service {
 
     private static final long PEEK_CURSOR_LEAVE_HIDE_MS = 400;
     private static final long PEEK_CONTROLLER_IDLE_HIDE_MS = 1500;
+    private static final long BACK_AFTER_HIDE_MS = 60;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
     private final Runnable hidePeekRunnable = TaskbarService::endPeek;
+    private final Runnable backRunnable = TaskbarAccessibilityService::back;
     private boolean revealScheduled = false;
     private boolean peeking = false;
     private boolean peekCursorInside = false;
@@ -176,12 +178,25 @@ public class TaskbarService extends Service {
             case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_ESCAPE:
             case KeyEvent.KEYCODE_BUTTON_B:
+                endPeek();
+                postBack();
+                return true;
             case KeyEvent.KEYCODE_DPAD_UP:
                 endPeek();
                 return true;
             default:
                 peekControllerInput();
                 return false;
+        }
+    }
+
+    /** Sends Back after a peeked bar is removed so the app regains focus first. */
+    static void postBack() {
+        if (instance != null) {
+            instance.handler.removeCallbacks(instance.backRunnable);
+            instance.handler.postDelayed(instance.backRunnable, BACK_AFTER_HIDE_MS);
+        } else {
+            TaskbarAccessibilityService.back();
         }
     }
 
@@ -244,6 +259,7 @@ public class TaskbarService extends Service {
         instance = null;
         handler.removeCallbacks(revealRunnable);
         handler.removeCallbacks(hidePeekRunnable);
+        handler.removeCallbacks(backRunnable);
         displayManager.unregisterDisplayListener(displayListener);
         removeHotspot();
         removeBar();
@@ -404,17 +420,6 @@ public class TaskbarService extends Service {
 
         View view = new View(displayContext);
         view.setBackgroundColor(0x01000000); // almost transparent but present
-        view.setFocusable(true);
-        view.setFocusableInTouchMode(false);
-        view.setBackground(TaskbarBar.focusHighlight(displayContext));
-        view.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN
-                    && TaskbarBar.isConfirmKey(keyCode)) {
-                peekTaskbar();
-                return true;
-            }
-            return false;
-        });
         view.setOnHoverListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_HOVER_ENTER:
@@ -458,7 +463,8 @@ public class TaskbarService extends Service {
                 size,
                 size,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.START;
         params.setTitle("TaskbarHotspot");

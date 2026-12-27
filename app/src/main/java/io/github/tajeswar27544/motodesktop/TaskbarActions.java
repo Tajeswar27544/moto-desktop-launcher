@@ -30,7 +30,10 @@ final class TaskbarActions {
                     drawer.finish();
                     return;
                 }
-                if (TaskbarAccessibilityService.back()) {
+                if (TaskbarAccessibilityService.canNavigate()) {
+                    // Wait for the peeked bar/hotspot to be removed so the
+                    // foreground app regains window focus before Back is sent.
+                    TaskbarService.postBack();
                     return;
                 }
                 if (context instanceof android.app.Activity) {
