@@ -13,6 +13,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -37,6 +39,7 @@ public class TaskbarService extends Service {
     private static boolean hiddenState = false;
 
     private static final long PEEK_CURSOR_LEAVE_HIDE_MS = 400;
+    private static final long PEEK_CONTROLLER_IDLE_HIDE_MS = 1500;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable revealRunnable = this::revealFromHotspot;
@@ -44,6 +47,7 @@ public class TaskbarService extends Service {
     private boolean revealScheduled = false;
     private boolean peeking = false;
     private boolean peekCursorInside = false;
+    private boolean peekFocusInside = false;
 
     private DisplayManager displayManager;
     private WindowManager windowManager;
@@ -128,13 +132,81 @@ public class TaskbarService extends Service {
             return false;
         }
         instance.handler.removeCallbacks(instance.hidePeekRunnable);
-        if (inside) {
-            instance.peekCursorInside = true;
-        } else {
-            instance.peekCursorInside = false;
+        instance.peekCursorInside = inside;
+        if (!inside) {
             instance.schedulePeekHide();
         }
         return true;
+    }
+
+    /** Tracks whether controller/D-pad focus is on the peeked taskbar. */
+    static boolean peekFocusChanged(boolean inside) {
+        if (instance == null) {
+            return false;
+        }
+        instance.peekFocusInside = inside;
+        if (inside) {
+            instance.handler.removeCallbacks(instance.hidePeekRunnable);
+        } else {
+            instance.schedulePeekHide();
+        }
+        return true;
+    }
+
+    /** Extends the peek briefly on controller input when focus/cursor is elsewhere. */
+    static void peekControllerInput() {
+        if (instance == null) {
+            return;
+        }
+        TaskbarService service = instance;
+        service.handler.removeCallbacks(service.hidePeekRunnable);
+        service.handler.postDelayed(() -> {
+            if (service.peeking && !service.peekCursorInside && !service.peekFocusInside) {
+                endPeek();
+            }
+        }, PEEK_CONTROLLER_IDLE_HIDE_MS);
+    }
+
+    /** Key events dispatched to a focused peeked taskbar. */
+    static boolean onPeekKey(int keyCode, KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            return false;
+        }
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BACK:
+            case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_BUTTON_B:
+            case KeyEvent.KEYCODE_DPAD_UP:
+                endPeek();
+                return true;
+            default:
+                peekControllerInput();
+                return false;
+        }
+    }
+
+    /** Called by the accessibility service for controller/D-pad key events. */
+    static void onControllerKey(KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || !hiddenState) {
+            return;
+        }
+        int source = event.getSource();
+        if ((source & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_DPAD
+                | InputDevice.SOURCE_JOYSTICK)) == 0) {
+            return;
+        }
+        if (instance != null && instance.peeking) {
+            peekControllerInput();
+            return;
+        }
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                || keyCode == KeyEvent.KEYCODE_BUTTON_A
+                || keyCode == KeyEvent.KEYCODE_BUTTON_START
+                || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT
+                || keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
+            peekTaskbar();
+        }
     }
 
     @Override
@@ -206,12 +278,14 @@ public class TaskbarService extends Service {
         handler.removeCallbacks(hidePeekRunnable);
         peeking = false;
         peekCursorInside = false;
+        peekFocusInside = false;
     }
 
     private void showPeekBar() {
         removeHotspot();
         handler.removeCallbacks(hidePeekRunnable);
         peekCursorInside = true;
+        peekFocusInside = false;
         showBar(true);
     }
 
@@ -239,11 +313,14 @@ public class TaskbarService extends Service {
         Context displayContext = createDisplayContext(display);
         windowManager = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
         bar = TaskbarBar.build(displayContext,
-                TaskbarActions.listener(displayContext, displayId));
+                TaskbarActions.listener(displayContext, displayId),
+                peekMode ? TaskbarService::onPeekKey : null);
 
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
-        if (peekMode) {
+        // A peeked bar is focusable so D-pad / gamepad can navigate it.
+        int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        if (!peekMode) {
+            flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        } else {
             flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
         }
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -287,10 +364,16 @@ public class TaskbarService extends Service {
                         return false;
                 }
             });
+            bar.getViewTreeObserver().addOnGlobalFocusChangeListener(
+                    (oldFocus, newFocus) ->
+                            peekFocusChanged(TaskbarBar.containsFocus(bar, newFocus)));
         }
 
         try {
             windowManager.addView(bar, params);
+            if (peekMode) {
+                TaskbarBar.focusFirst(bar);
+            }
         } catch (Exception e) {
             bar = null;
             stopSelf();
@@ -321,6 +404,17 @@ public class TaskbarService extends Service {
 
         View view = new View(displayContext);
         view.setBackgroundColor(0x01000000); // almost transparent but present
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setBackground(TaskbarBar.focusHighlight(displayContext));
+        view.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && TaskbarBar.isConfirmKey(keyCode)) {
+                peekTaskbar();
+                return true;
+            }
+            return false;
+        });
         view.setOnHoverListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_HOVER_ENTER:
@@ -364,8 +458,7 @@ public class TaskbarService extends Service {
                 size,
                 size,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.START;
         params.setTitle("TaskbarHotspot");
@@ -393,7 +486,7 @@ public class TaskbarService extends Service {
     private void schedulePeekHide() {
         handler.removeCallbacks(hidePeekRunnable);
         handler.postDelayed(() -> {
-            if (peeking && !peekCursorInside) {
+            if (peeking && !peekCursorInside && !peekFocusInside) {
                 endPeek();
             }
         }, PEEK_CURSOR_LEAVE_HIDE_MS);

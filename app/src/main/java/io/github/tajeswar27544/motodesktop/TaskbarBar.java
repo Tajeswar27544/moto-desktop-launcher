@@ -3,8 +3,12 @@ package io.github.tajeswar27544.motodesktop;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -18,7 +22,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Builds the taskbar: Apps button, pinned/recent app icons and a clock. */
+/** Builds the taskbar: Apps button, pinned/recent app icons, nav buttons and a clock. */
 final class TaskbarBar {
 
     interface Listener {
@@ -33,13 +37,22 @@ final class TaskbarBar {
         void onRecents();
     }
 
+    interface KeyHandler {
+        /** Return true to consume the key before it reaches taskbar buttons. */
+        boolean onKey(int keyCode, KeyEvent event);
+    }
+
     private static final int MAX_ITEMS = 8;
 
     private TaskbarBar() {
     }
 
     static View build(Context context, Listener listener) {
-        LinearLayout bar = new LinearLayout(context);
+        return build(context, listener, null);
+    }
+
+    static View build(Context context, Listener listener, KeyHandler keyHandler) {
+        LinearLayout bar = new BarLayout(context, keyHandler);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(context, 8), dp(context, 4), dp(context, 8), dp(context, 4));
@@ -52,11 +65,7 @@ final class TaskbarBar {
         menu.setTextSize(14);
         menu.setTypeface(Typeface.DEFAULT_BOLD);
         menu.setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8));
-        menu.setClickable(true);
-        menu.setOnClickListener(v -> {
-            TaskbarService.endPeek();
-            listener.onApps();
-        });
+        prepareControl(menu, listener::onApps);
         bar.addView(menu);
 
         bar.addView(navButton(context, "◀", listener::onBack));
@@ -82,11 +91,7 @@ final class TaskbarBar {
                 continue;
             }
             icon.setPadding(dp(context, 6), dp(context, 6), dp(context, 6), dp(context, 6));
-            icon.setClickable(true);
-            icon.setOnClickListener(v -> {
-                TaskbarService.endPeek();
-                listener.onLaunch(pkg);
-            });
+            prepareControl(icon, () -> listener.onLaunch(pkg));
             icon.setOnLongClickListener(v -> {
                 Recents.togglePin(context, pkg);
                 Toast.makeText(context,
@@ -119,12 +124,95 @@ final class TaskbarBar {
         button.setTextSize(18);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6));
-        button.setClickable(true);
-        button.setOnClickListener(v -> {
+        prepareControl(button, action);
+        return button;
+    }
+
+    /** Makes a taskbar control reachable and activatable with D-pad / controller. */
+    private static void prepareControl(View view, Runnable action) {
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setBackground(focusHighlight(view.getContext()));
+        view.setOnClickListener(v -> {
             TaskbarService.endPeek();
             action.run();
         });
-        return button;
+        view.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && isConfirmKey(keyCode)) {
+                v.performClick();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    static boolean isConfirmKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_BUTTON_A
+                || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
+    }
+
+    static Drawable focusHighlight(Context context) {
+        StateListDrawable drawable = new StateListDrawable();
+        drawable.addState(new int[] { android.R.attr.state_focused, android.R.attr.state_pressed },
+                new ColorDrawable(Color.argb(180, 255, 255, 255)));
+        drawable.addState(new int[] { android.R.attr.state_focused },
+                new ColorDrawable(Color.argb(100, 255, 255, 255)));
+        drawable.addState(new int[] { android.R.attr.state_pressed },
+                new ColorDrawable(Color.argb(140, 255, 255, 255)));
+        drawable.addState(new int[] {}, new ColorDrawable(Color.TRANSPARENT));
+        return drawable;
+    }
+
+    /** Moves controller/D-pad focus to the first taskbar control. */
+    static void focusFirst(View bar) {
+        if (bar instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) bar;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.isFocusable()) {
+                    child.requestFocus();
+                    return;
+                }
+            }
+        }
+        bar.requestFocus();
+    }
+
+    static boolean containsFocus(View root, View focused) {
+        if (focused == null) {
+            return false;
+        }
+        if (focused == root) {
+            return true;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsFocus(group.getChildAt(i), focused)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final class BarLayout extends LinearLayout {
+        private final KeyHandler keyHandler;
+
+        BarLayout(Context context, KeyHandler keyHandler) {
+            super(context);
+            this.keyHandler = keyHandler;
+        }
+
+        @Override
+        public boolean dispatchKeyEvent(KeyEvent event) {
+            if (keyHandler != null && keyHandler.onKey(event.getKeyCode(), event)) {
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
     }
 
     private static int dp(Context context, int value) {

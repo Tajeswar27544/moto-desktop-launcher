@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -73,6 +74,14 @@ public class TaskbarAccessibilityService extends AccessibilityService {
     }
 
     @Override
+    public boolean onKeyEvent(KeyEvent event) {
+        // Observe controller/D-pad keys without consuming them, so apps and
+        // our own focused taskbar still receive the key normally.
+        TaskbarService.onControllerKey(event);
+        return false;
+    }
+
+    @Override
     public void onInterrupt() {
     }
 
@@ -114,11 +123,14 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         Context displayContext = createDisplayContext(display);
         WindowManager wm = (WindowManager) displayContext.getSystemService(WINDOW_SERVICE);
         View view = TaskbarBar.build(displayContext,
-                TaskbarActions.listener(displayContext, displayId));
+                TaskbarActions.listener(displayContext, displayId),
+                peekMode ? TaskbarService::onPeekKey : null);
 
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
-        if (peekMode) {
+        // A peeked bar is focusable so D-pad / gamepad can navigate it.
+        int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        if (!peekMode) {
+            flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        } else {
             flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
         }
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -161,10 +173,16 @@ public class TaskbarAccessibilityService extends AccessibilityService {
                         return false;
                 }
             });
+            view.getViewTreeObserver().addOnGlobalFocusChangeListener(
+                    (oldFocus, newFocus) -> updatePeekFocus(
+                            TaskbarBar.containsFocus(view, newFocus)));
         }
 
         try {
             wm.addView(view, params);
+            if (peekMode) {
+                TaskbarBar.focusFirst(view);
+            }
         } catch (Exception e) {
             return false;
         }
@@ -199,6 +217,17 @@ public class TaskbarAccessibilityService extends AccessibilityService {
 
         View view = new View(displayContext);
         view.setBackgroundColor(0x01000000);
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(false);
+        view.setBackground(TaskbarBar.focusHighlight(displayContext));
+        view.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && TaskbarBar.isConfirmKey(keyCode)) {
+                TaskbarService.peekTaskbar();
+                return true;
+            }
+            return false;
+        });
         view.setOnHoverListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_HOVER_ENTER:
@@ -238,8 +267,7 @@ public class TaskbarAccessibilityService extends AccessibilityService {
                 size,
                 size,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.START;
         params.setTitle("TaskbarHotspot");
@@ -262,6 +290,15 @@ public class TaskbarAccessibilityService extends AccessibilityService {
         handler.removeCallbacks(hidePeekRunnable);
         if (!inside) {
             handler.postDelayed(hidePeekRunnable, PEEK_CURSOR_LEAVE_HIDE_MS);
+        }
+    }
+
+    private void updatePeekFocus(boolean inside) {
+        if (TaskbarService.peekFocusChanged(inside)) {
+            return;
+        }
+        if (inside) {
+            handler.removeCallbacks(hidePeekRunnable);
         }
     }
 
